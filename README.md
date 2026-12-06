@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="docs/assets/paranoia-logo.png" alt="Logo do Paranoia" width="196">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/paranoia-logo-white.png">
+    <img src="docs/assets/paranoia-logo.png" alt="Logo do Paranoia" width="196">
+  </picture>
   <h1>ParanoiaEngine</h1>
   <p><strong>Da leitura do código ao experimento de falha.</strong></p>
   <p>Um laboratório de engenharia de confiabilidade para aplicações Java.</p>
