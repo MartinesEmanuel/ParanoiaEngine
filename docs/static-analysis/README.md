@@ -6,15 +6,15 @@
 
 | Finding (`tipo`) | Pattern | What to check next |
 | --- | --- | --- |
-| `TRANSACAO` | A method annotated with `@Transactional` | Which effects are covered by the transaction? Could an external side effect survive a rollback? |
-| `CHAMADA_EXTERNA` | Recognized uses of HTTP clients or JPA repositories | Where is the timeout enforced? Is it safe to repeat the call? |
-| `ESTADO_COMPARTILHADO` | An assignment or increment/decrement involving a mutable field in a public method | Can requests reach the same instance concurrently? What protects the update? |
+| `TRANSACAO` | An annotated method or a public method in a file with an `@Transactional` type | Which effects are covered by the transaction? Could an external side effect survive a rollback? |
+| `CHAMADA_EXTERNA` | `RestTemplate` or `WebClient` parameters and recognizable calls; method declarations in interfaces extending `JpaRepository` or `ReactiveJpaRepository` | Where is the timeout enforced? Is it safe to repeat the operation? |
+| `ESTADO_COMPARTILHADO` | An assignment or unary expression involving a field the rule treats as mutable, inside a public method | Can requests reach the same instance concurrently? What protects an update? |
 
 ## Read a finding
 
 [`FragilidadePoint`](../../paranoia-engine/src/main/java/com/paranoia/engine/model/FragilidadePoint.java) records the category, class, method when applicable, source line, excerpt, and technical explanation. Start at that line, then check the instance lifecycle and follow the relevant calls before deciding what to test.
 
-For example, the AST shows that `counter++` updates a field. Whether that update can race depends on whether multiple threads reach the same instance and whether access is synchronized.
+For example, `counter++` has the shape of a shared-state finding when `counter` matches a tracked field. Whether the update can race depends on whether multiple threads reach the same instance and whether access is synchronized. The prototype also matches unary expressions that do not write, so inspect the operator before treating the finding as a mutation.
 
 ## Limits
 
