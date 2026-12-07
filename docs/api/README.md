@@ -1,39 +1,39 @@
-# Referência de API
+# API reference
 
-[Documentação](../README.md) · [Execução local](../execucao-local/README.md)
+[Documentation](../README.md) · [Local setup](../local-execution/README.md)
 
-## ParanoiaEngine · porta 8080
+## ParanoiaEngine · port 8080
 
-O contrato executável está no OpenAPI do serviço: [`/swagger-ui.html`](http://127.0.0.1:8080/swagger-ui.html) e [`/api-docs`](http://127.0.0.1:8080/api-docs) quando o motor estiver rodando.
+With the engine running, open `/swagger-ui.html` for the interactive API reference or `/api-docs` for the OpenAPI document.
 
-| Método e rota | Entrada | Resultado |
+| Request | Input | Result |
 | --- | --- | --- |
-| `POST /api/analise` | JSON com `caminhoDiretorio` local ao servidor | `200` com ID da análise, estado e achados (`pontos`) |
-| `POST /api/cenarios` | JSON com lista `pontos` | Cenários propostos pelo provedor de IA |
-| `POST /api/execucao/{cenarioId}` | ID de cenário persistido | Resultado da execução individual |
-| `POST /api/executar-tudo/{analiseId}` | ID retornado pela análise | `202 Accepted` e `Location` para consultar o progresso |
-| `GET /api/executar-tudo/{analiseId}/status` | ID da análise | Estado, contadores de progresso e horários |
-| `GET /api/relatorio/{analiseId}` | ID da análise | Relatório consolidado |
+| `POST /api/analise` | JSON with `caminhoDiretorio`, a directory on the server | `200` with the analysis ID, status, and findings (`pontos`) |
+| `POST /api/cenarios` | JSON with a `pontos` array | Scenarios proposed by the configured AI provider |
+| `POST /api/execucao/{cenarioId}` | ID of a persisted scenario | Result of running that scenario |
+| `POST /api/executar-tudo/{analiseId}` | Analysis ID | `202 Accepted` with a `Location` header for tracking progress |
+| `GET /api/executar-tudo/{analiseId}/status` | Analysis ID | Status, progress counts, and timestamps |
+| `GET /api/relatorio/{analiseId}` | Analysis ID | Consolidated report |
 
-`202` significa que a requisição foi aceita; não indica que o ensaio terminou. Use o endpoint de status para acompanhar a execução e consulte o relatório para ler os resultados do ensaio.
+After a `202`, follow `Location` to track the accepted run. Once it finishes, read the consolidated report using the same analysis ID.
 
-## Finance Control · porta 9000
+The prototype is intended for controlled local use: it accepts server-side directory paths, and its experiment routes can change lab behavior. Scenario generation can send source excerpts to the configured provider. Use fixtures or code approved for external processing.
 
-A autenticação JWT pertence ao **alvo**. O motor chama a API do alvo por REST; os serviços não compartilham objetos ou repositórios.
+## Finance Control · port 9000
 
-| Método e rota | Operação |
+The demo application owns its JWT authentication. The engine calls its HTTP API; the two services use separate database instances.
+
+| Request | Operation |
 | --- | --- |
-| `POST /api/auth/register` | Cadastro |
-| `POST /api/auth/login` | Autenticação e emissão do JWT |
-| `GET`, `POST /api/transactions` | Listar e criar transações |
-| `GET`, `PUT`, `DELETE /api/transactions/{id}` | Consultar, editar e excluir uma transação |
-| `GET /api/transactions/balance` | Consultar saldo |
-| `GET /api/transactions/balance/period` | Consultar saldo por período |
-| `GET /api/transactions/period`, `GET /api/transactions/simplePeriod` | Consultar transações por período |
-| `GET /api/transactions/category` | Consultar transações por categoria |
+| `POST /api/auth/register` | Register an account |
+| `POST /api/auth/login` | Authenticate and obtain a JWT |
+| `GET /api/transactions` | List transactions |
+| `POST /api/transactions` | Create a transaction |
+| `GET`, `PUT`, `DELETE /api/transactions/{id}` | Read, update, or delete one transaction |
+| `GET /api/transactions/balance` | Read the current balance |
+| `GET /api/transactions/balance/period` | Read the balance for a date range |
+| `GET /api/transactions/period` | List transactions for a date range |
+| `GET /api/transactions/simplePeriod` | List transactions for a month and year |
+| `GET /api/transactions/category` | Filter transactions by category |
 
-## Fronteira de confiança
-
-O protótipo do motor aceita caminhos locais e oferece rotas que disparam experimentos. Ele foi feito para uso controlado. A geração de cenários envia contexto ao provedor de IA configurado: use fixtures ou material autorizado para envio externo.
-
-[Controladores do motor](../../paranoia-engine/src/main/java/com/paranoia/engine/controller/) · [Controladores do alvo](../../finance-control/src/main/java/com/emanuel/finance_control/controller/)
+[Engine controllers](../../paranoia-engine/src/main/java/com/paranoia/engine/controller/) · [Finance Control setup and examples](../../finance-control/README.md)

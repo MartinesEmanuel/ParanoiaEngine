@@ -1,24 +1,24 @@
-# Guia do ParanoiaEngine
+# ParanoiaEngine documentation
 
-[Voltar ao projeto](../README.md)
+[Project README](../README.md) · [Interactive case study](https://paranoia-launcher-engineering-case.vercel.app/)
 
-O ParanoiaEngine combina três atividades: **encontrar um sinal** no código, **formular uma hipótese** e **observar o comportamento** de uma aplicação de laboratório. Um achado, um cenário e um resultado são artefatos diferentes.
+A **finding** identifies a source pattern worth inspecting. A **scenario** proposes a way to test what might go wrong. An **experiment result** records what happened under a specific set of conditions.
 
-| Se você quer… | Comece por… |
+| If you want to… | Start here |
 | --- | --- |
-| Entender como o código vira um achado | [Análise estática](analise-estatica/README.md) |
-| Fazer uma primeira requisição com a infraestrutura local | [Execução local](execucao-local/README.md) |
-| Integrar uma chamada ou interpretar uma resposta | [Referência de API](api/README.md) |
-| Conferir o que a suíte cobre ou preparar um ensaio | [Experimentos e testes](validacao/README.md) |
-| Entender redundância, mensagens e recuperação de workers | [Evolução distribuída](evolucao-distribuida/README.md) |
+| Understand how source code becomes a finding | [Static analysis](static-analysis/README.md) |
+| Start the services and analyze the sample files | [Local setup](local-execution/README.md) |
+| Send a request or interpret a response | [API reference](api/README.md) |
+| Check what the test suites and lab runs establish | [Experiments and tests](validation/README.md) |
+| Follow a distributed job through retries and worker recovery | [Distributed evolution](distributed-evolution/README.md) |
 
-## Mapa do código público
+## Repository map
 
-| Caminho | Responsabilidade |
+| Path | Responsibility |
 | --- | --- |
-| [`paranoia-engine/`](../paranoia-engine/) | Analisador, geração de cenários, orquestração, executor e relatório |
-| [`finance-control/`](../finance-control/) | API financeira de demonstração, com autenticação JWT |
-| [`docker-compose.yml`](../docker-compose.yml) | Bancos do motor e do alvo, proxies e inicialização |
-| [`paranoia-engine/src/test/`](../paranoia-engine/src/test/) | Testes de análise, controladores, geração e execução |
+| [`paranoia-engine/`](../paranoia-engine/) | Source analyzer, scenario generation, orchestration, experiment runner, and reporting |
+| [`finance-control/`](../finance-control/README.md) | Sample finance API used as the lab target |
+| [`docker-compose.yml`](../docker-compose.yml) | PostgreSQL instances, Toxiproxy, and proxy initialization |
+| [`paranoia-engine/src/test/`](../paranoia-engine/src/test/) | Tests for analysis, controllers, scenario generation, and execution |
 
-As instruções executáveis destes guias se referem ao `main` público. A evolução distribuída é descrita separadamente, com links para a demonstração e o registro de evidências.
+The runnable instructions cover the public prototype. The distributed guide explains the architecture presented in the case study and identifies which evidence readers can inspect.

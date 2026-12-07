@@ -1,47 +1,49 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/paranoia-logo-white.png">
-    <img src="docs/assets/paranoia-logo.png" alt="Logo do Paranoia" width="196">
+    <img src="docs/assets/paranoia-logo.png" alt="Paranoia logo" width="196">
   </picture>
   <h1>ParanoiaEngine</h1>
-  <p><strong>Da leitura do código ao experimento de falha.</strong></p>
-  <p>Um laboratório de engenharia de confiabilidade para aplicações Java.</p>
+  <p><strong>Find reliability risks in Java code. Test what happens when a dependency fails.</strong></p>
   <p>
-    <a href="#primeira-análise">Primeira análise</a> ·
-    <a href="docs/README.md">Documentação</a> ·
-    <a href="https://paranoia-launcher-engineering-case.vercel.app/pt/">Estudo interativo ↗</a>
+    <strong><a href="https://paranoia-launcher-engineering-case.vercel.app/">Explore the interactive case study</a></strong>
+    (<a href="https://paranoia-launcher-engineering-case.vercel.app/pt/">PT-BR</a>)
+    · <a href="#run-the-analyzer-tests">Quickstart</a>
+    · <a href="docs/README.md">Documentation</a>
   </p>
 </div>
 
 ---
 
-Um método tem `@Transactional` e faz uma chamada HTTP. Se a chamada tiver efeito e o banco abortar a transação, o que precisa ser compensado? O Paranoia ajuda a encontrar **onde investigar**: lê o código Java com JavaParser, aponta sinais de fragilidade e oferece um laboratório separado para observar falhas em execução.
+A method annotated with `@Transactional` calls an external service. The service accepts the request, then the database rolls back. **Which effects survive?** ParanoiaEngine helps you find code worth asking that question about. Its JavaParser analyzer flags patterns for review, and its local lab lets you observe how a sample application behaves under controlled failures.
 
-| Etapa | O que entrega | O que a evidência permite afirmar |
+| Stage | What you get | How to read it |
 | --- | --- | --- |
-| **Analisar** | Achados sobre transações, dependências externas e estado mutável, com contexto do código | Há um padrão que merece revisão humana. |
-| **Propor** | Cenários estruturados gerados por Spring AI com um provedor configurado | Há uma hipótese de teste; a saída precisa ser revisada. |
-| **Experimentar** | Resultado de operações contra o Finance Control, com perturbações controladas no laboratório | O comportamento observado vale para a configuração e as condições do ensaio. |
+| **Analyze** | Source locations and context for transactions, external calls, and shared mutable state | A finding is a lead for code review. |
+| **Propose** | Structured scenarios from Spring AI when a provider is configured | Review each proposed scenario before treating it as a test. |
+| **Experiment** | Results from operations against the Finance Control demo application | Observations apply to the conditions of that run. |
 
-> **Qual versão estou lendo?** O `main` público contém o protótipo acima, com Java 21, Spring Boot, PostgreSQL e Toxiproxy. O [estudo de caso](https://paranoia-launcher-engineering-case.vercel.app/pt/) também apresenta a [evolução distribuída](docs/evolucao-distribuida/README.md), que ainda não está disponível neste `main`. A simulação no site roda no navegador.
+> **What can I run?** This repository contains the Java 21 prototype: static analysis, scenario generation, and a local Spring Boot, PostgreSQL, and Toxiproxy lab. The case study also covers a [distributed design](docs/distributed-evolution/README.md) beyond this public checkout. Its interactive lab is a browser simulation; the [site source](https://github.com/MartinesEmanuel/paranoia-launcher-engineering-case-study) is published separately.
 
-## Como as peças se encaixam
+## How the prototype fits together
 
 ```mermaid
 flowchart LR
-    A[Arquivos Java] --> B["ParanoiaEngine · JavaParser"]
-    B --> C[Achados para revisão]
-    C --> D["Spring AI · proposta de cenários"]
-    D --> E[Executor do laboratório]
+    A[Java source] --> B["ParanoiaEngine · JavaParser"]
+    B --> C[Findings for review]
+    C --> D["Spring AI · scenario proposals"]
+    D --> E[Experiment runner]
     E -->|REST| F[Finance Control]
-    E -->|Controla a perturbação| G[Toxiproxy]
-    F --> G --> H[(PostgreSQL do alvo)]
-    E --> I[Relatório consolidado]
+    F -->|Database connection| G[Toxiproxy]
+    G --> H[(Finance Control database)]
+    E --> I[Experiment report]
 ```
 
-## Primeira análise
+See the [known proxy mismatch](docs/validation/README.md#what-the-prototype-exercises) before interpreting database fault experiments.
 
-Com **JDK 21 e Maven**, rode o teste que exercita o analisador sobre as fixtures Java do repositório. Esse caminho não depende de Docker, banco ou chave de IA.
+## Run the analyzer tests
+
+With **JDK 21 and Maven**, run the analyzer tests against the Java fixtures. This needs no Docker, database, or AI key.
 
 ```bash
 git clone https://github.com/MartinesEmanuel/ParanoiaEngine.git
@@ -49,16 +51,16 @@ cd ParanoiaEngine
 mvn -B -f paranoia-engine/pom.xml -Dtest=JavaParserAnaliseServiceTest test
 ```
 
-Para subir a API e ler os achados em JSON, siga o [guia de execução local](docs/execucao-local/README.md).
+To start the API and get findings as JSON, follow the [local setup guide](docs/local-execution/README.md).
 
-## Documentação
+## Documentation
 
-| Guia | Pergunta que responde |
+| Guide | What it covers |
 | --- | --- |
-| [Análise estática](docs/analise-estatica/README.md) | O que cada heurística identifica e o que exige revisão humana? |
-| [Execução local](docs/execucao-local/README.md) | Como executar uma primeira análise e preparar o Finance Control? |
-| [Referência de API](docs/api/README.md) | Quais rotas existem e como ler o progresso e os resultados? |
-| [Experimentos e testes](docs/validacao/README.md) | O que observar, como reproduzir os testes e onde termina a evidência? |
-| [Evolução distribuída](docs/evolucao-distribuida/README.md) | O que acontece se um processo morrer entre o commit e o ACK? |
+| [Static analysis](docs/static-analysis/README.md) | The three heuristics and how to interpret a finding |
+| [Local setup](docs/local-execution/README.md) | Start the engine, analyze fixtures, and configure Finance Control |
+| [API reference](docs/api/README.md) | Request fields, endpoints, and how to track an analysis |
+| [Experiments and tests](docs/validation/README.md) | What the suites cover and what a lab run can establish |
+| [Distributed evolution](docs/distributed-evolution/README.md) | Outbox, redelivery, and what happens when a worker dies between commit and ACK |
 
-Projeto de **[Emanuel Martins](https://github.com/MartinesEmanuel)**. Este repositório público não declara uma licença de reutilização.
+Created by **[Emanuel Martins](https://github.com/MartinesEmanuel)**. No project license is specified in this repository.
