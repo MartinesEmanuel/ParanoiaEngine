@@ -42,3 +42,10 @@ PARANOIA_CACHE_REDIS_ENABLED=true docker compose -f compose.distributed.yml --pr
 - Run comparable disabled, cold, warm, unavailable-Redis and concurrent benchmarks with the same sample size and record cache counters, CPU, memory, and environment. The existing warm run is only a smoke measurement.
 - Implement per-user job ownership/authorization only if multi-user use becomes a real requirement. Before any public deployment, provide a non-default token, TLS, and an isolated management endpoint; the current Compose setup is loopback-only.
 - OpenTelemetry, SARIF, Jev adapter, Kubernetes, and release publication remain pending. No license file is tracked; owner approval is needed for licensing/publication.
+
+## Local pilot validation — 2026-12-07
+
+- `mvn --batch-mode verify -q` completed with exit code 0 using JDK 21. Surefire reports contain 45 tests, 0 failures, 0 errors, and 0 skipped.
+- API and worker images were rebuilt and both containers recreated. A request without a token returned HTTP 401. An authenticated fixture submission returned 202 and completed with one attempt and nine findings.
+- The offline CLI analyzed the same fixture and produced valid JSON containing nine findings. The command run from the repository root used `-f paranoia-engine/pom.xml` and the path `paranoia-engine/src/test/resources/fixtures`.
+- This validates the local single-operator pilot. SARIF, OpenTelemetry, public deployment controls, and an owner-selected license remain pending. Remote CI has not been verified.
