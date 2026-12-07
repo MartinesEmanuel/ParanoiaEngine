@@ -1,0 +1,56 @@
+{
+  "base_url": "http://127.0.0.1:8081",
+  "concurrency": 4,
+  "concurrent": [
+    {
+      "findings": 9,
+      "latency_seconds": 1.136451638998551
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.2269753299988224
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.1268436390018906
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.2275135000018054
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 0.9478816699993331
+    }
+  ],
+  "concurrent_wall_seconds": 2.101033101997018,
+  "machine": "x86_64",
+  "poll_interval_seconds": 0.05,
+  "python": "3.14.4",
+  "samples_per_mode": 5,
+  "scenario": "redis-warm",
+  "serial": [
+    {
+      "findings": 9,
+      "latency_seconds": 0.987771210999199
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.021839633001946
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 0.9651278860001185
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.13087347000328
+    },
+    {
+      "findings": 9,
+      "latency_seconds": 1.0019630210008472
+    }
+  ],
+  "source_path": "fixtures",
+  "warmups": 2
+}

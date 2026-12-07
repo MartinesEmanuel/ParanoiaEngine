@@ -1,0 +1,78 @@
+spring:
+  application.name: paranoia-distributed
+  task:
+    scheduling:
+      # Outbox publisher, job recovery and gauge collector must not share a
+      # single thread: a broker outage that blocks one task would otherwise
+      # starve the others (observed blocking the outbox retry loop).
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:4}
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/paranoia}
+    username: ${DATABASE_USER:paranoia}
+    password: ${DATABASE_PASSWORD:paranoia}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:3}
+      minimum-idle: ${DB_POOL_MIN:1}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: ${REDIS_TIMEOUT:500ms}
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:paranoia}
+    password: ${RABBIT_PASSWORD:paranoia}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template.mandatory: true
+    # Boot defaults to 10 minutes, long enough to pin a scheduler thread when
+    # the broker blackholes channel.open during an outage. Fail fast instead.
+    channel-rpc-timeout: ${RABBIT_CHANNEL_RPC_TIMEOUT:10s}
+    connection-timeout: ${RABBIT_CONNECTION_TIMEOUT:10s}
+    listener.simple:
+      acknowledge-mode: manual
+      prefetch: 1
+      concurrency: 1
+      max-concurrency: 2
+  flyway.enabled: true
+server:
+  address: ${PARANOIA_BIND_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        paranoia.analysis.duration: true
+        paranoia.jobs.queue_wait: true
+paranoia:
+  security:
+    api-token: ${PARANOIA_API_TOKEN:}
+  source-root: ${PARANOIA_SOURCE_ROOT:/workspace}
+  cache:
+    scope: ${PARANOIA_CACHE_SCOPE:local}
+    engine-version: ${PARANOIA_ENGINE_VERSION:2.0.0}
+    rules-version: ${PARANOIA_RULES_VERSION:3}
+    analysis-config: ${PARANOIA_ANALYSIS_CONFIG:default}
+    redis:
+      enabled: ${PARANOIA_CACHE_REDIS_ENABLED:false}
+      ttl: ${PARANOIA_CACHE_TTL:PT6H}
+      lock-lease: ${PARANOIA_CACHE_LOCK_LEASE:PT2M}
+      lock-wait: ${PARANOIA_CACHE_LOCK_WAIT:PT1S}
+      max-payload-bytes: ${PARANOIA_CACHE_MAX_PAYLOAD_BYTES:1048576}

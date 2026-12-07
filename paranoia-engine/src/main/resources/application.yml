@@ -28,6 +28,7 @@ spring:
           temperature: 0.2
 
 server:
+  address: ${PARANOIA_BIND_ADDRESS:127.0.0.1}
   port: 8080
 
 toxiproxy:

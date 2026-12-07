@@ -130,6 +130,39 @@ class JavaParserAnaliseServiceTest {
             .noneMatch(d -> d.contains("constante"));
     }
 
+    @Test
+    void naoConfundeTiposVariaveisLocaisOuCamposDeOutroObjeto() throws IOException {
+        Path scoped = tempDir.resolve("scoped");
+        Files.createDirectory(scoped);
+        Files.writeString(scoped.resolve("First.java"), """
+            package sample;
+            @Transactional class First {
+                Object state;
+                public void ownedTransaction() { state = new Object(); }
+            }
+            class Second {
+                public void unrelated() { Object state = new Object(); state = new Object(); }
+            }
+            class Shadow {
+                Object state;
+                public void shadowed(Object state) { state = new Object(); }
+                public void explicit(Object state) { this.state = new Object(); }
+                public void foreign(Shadow other) { other.state = new Object(); }
+            }
+            """);
+
+        List<FragilidadePoint> findings = service.analisar(scoped.toString());
+        assertThat(findings).filteredOn(p -> p.tipo() == FragilidadeType.TRANSACAO)
+            .extracting(FragilidadePoint::metodoOrigem)
+            .containsExactly("ownedTransaction");
+        assertThat(findings).filteredOn(p -> p.tipo() == FragilidadeType.ESTADO_COMPARTILHADO)
+            .extracting(FragilidadePoint::metodoOrigem)
+            .containsExactlyInAnyOrder("ownedTransaction", "explicit");
+        assertThat(findings).filteredOn(p -> p.metodoOrigem().equals("explicit"))
+            .extracting(FragilidadePoint::classeOrigem)
+            .containsExactly("sample.Shadow");
+    }
+
     // ─── INTEGRAÇÃO ──────────────────────────────────────────────────────────
 
     @Test

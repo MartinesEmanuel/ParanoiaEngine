@@ -1,0 +1,140 @@
+name: paranoia-distributed
+x-app-env: &app-env
+  DATABASE_URL: jdbc:postgresql://postgres:5432/paranoia
+  DATABASE_USER: paranoia
+  DATABASE_PASSWORD: ${PARANOIA_DB_PASSWORD:-local-development-only}
+  RABBIT_HOST: rabbitmq
+  RABBIT_USER: paranoia
+  RABBIT_PASSWORD: ${PARANOIA_RABBIT_PASSWORD:-local-development-only}
+  REDIS_HOST: redis
+  PARANOIA_CACHE_REDIS_ENABLED: ${PARANOIA_CACHE_REDIS_ENABLED:-false}
+  PARANOIA_BIND_ADDRESS: 0.0.0.0
+  PARANOIA_SOURCE_ROOT: /workspace
+services:
+  postgres:
+    profiles: [minimal, distributed, worker, redis, observability]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: paranoia
+      POSTGRES_USER: paranoia
+      POSTGRES_PASSWORD: ${PARANOIA_DB_PASSWORD:-local-development-only}
+    volumes: [paranoia-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U paranoia -d paranoia"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    cpus: 0.50
+  rabbitmq:
+    profiles: [minimal, distributed, worker, redis, observability]
+    image: rabbitmq:3.13-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: paranoia
+      RABBITMQ_DEFAULT_PASS: ${PARANOIA_RABBIT_PASSWORD:-local-development-only}
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+    cpus: 0.50
+  api:
+    profiles: [minimal, distributed, worker, redis, observability]
+    build:
+      context: .
+      dockerfile: Dockerfile.distributed
+    environment:
+      <<: *app-env
+      PARANOIA_API_TOKEN: ${PARANOIA_API_TOKEN:-local-development-only}
+      SPRING_PROFILES_ACTIVE: api
+    command: []
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: ["./paranoia-engine/src/test/resources:/workspace:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    cpus: 0.75
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.distributed
+    environment:
+      <<: *app-env
+      SPRING_PROFILES_ACTIVE: worker
+    volumes: ["./paranoia-engine/src/test/resources:/workspace:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy, required: false}
+    mem_limit: 512m
+    cpus: 1.00
+    profiles: [worker, distributed, redis, observability]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on:
+      api: {condition: service_healthy}
+      worker: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:9090/-/healthy]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    cpus: 0.25
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local-development-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      prometheus: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:3000/api/health]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    cpus: 0.25
+  redis:
+    profiles: [redis]
+    image: redis:7-alpine
+    command: [redis-server, --maxmemory, 64mb, --maxmemory-policy, allkeys-lru, --save, ""]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 128m
+    cpus: 0.25
+volumes:
+  paranoia-db:
+  prometheus-data:

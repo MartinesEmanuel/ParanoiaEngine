@@ -21,6 +21,10 @@ node_modules/
 dist/
 .next/
 
+# Python benchmarks
+__pycache__/
+*.pyc
+
 # Finance Control - backend
 finance-control/target/
 finance-control/Finance-Control/node_modules/

@@ -26,6 +26,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.LinkOption;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -50,7 +52,7 @@ public class JavaParserAnaliseService implements AnaliseService {
     @Override
     public List<FragilidadePoint> analisar(String caminhoDiretorio) {
         Path diretorio = Paths.get(caminhoDiretorio);
-        if (!Files.isDirectory(diretorio)) {
+        if (!Files.isDirectory(diretorio, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException(
                 "Caminho não é um diretório válido: " + caminhoDiretorio);
         }
@@ -58,20 +60,25 @@ public class JavaParserAnaliseService implements AnaliseService {
         List<FragilidadePoint> pontos = new ArrayList<>();
 
         try (Stream<Path> files = Files.walk(diretorio)) {
-            files.filter(p -> p.toString().endsWith(".java"))
-                 .forEach(file -> {
-                     try {
-                         pontos.addAll(analisarArquivo(file));
-                     } catch (IOException e) {
-                         log.warn("Erro ao processar {}: {}", file, e.getMessage());
-                     } catch (Exception e) {
-                         log.warn("Erro inesperado ao processar {}: {}", file, e.getMessage());
-                     }
-                 });
+            List<Path> javaFiles = files.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                .filter(p -> p.toString().endsWith(".java"))
+                .sorted().limit(1001).toList();
+            if (javaFiles.size() > 1000) {
+                throw new IllegalArgumentException("Analysis exceeds the 1000 Java file limit");
+            }
+            for (Path file : javaFiles) {
+                if (Files.size(file) > 1_000_000) {
+                    throw new IllegalArgumentException("Java file exceeds the 1 MB limit: " + file);
+                }
+                pontos.addAll(analisarArquivo(file));
+            }
         } catch (IOException e) {
             throw new RuntimeException("Erro ao percorrer diretório: " + caminhoDiretorio, e);
         }
-
+        pontos.sort(Comparator.comparing(FragilidadePoint::classeOrigem)
+            .thenComparingInt(FragilidadePoint::linha)
+            .thenComparing(p -> p.tipo().name())
+            .thenComparing(p -> p.metodoOrigem() == null ? "" : p.metodoOrigem()));
         return pontos;
     }
 
@@ -88,7 +95,7 @@ public class JavaParserAnaliseService implements AnaliseService {
 
         pontos.addAll(detectarTransacoes(cu, classeOrigem, linhas));
         pontos.addAll(detectarChamadasExternas(cu, classeOrigem, linhas));
-        pontos.addAll(detectarEstadoCompartilhado(cu, classeOrigem, linhas));
+        pontos.addAll(detectarEstadoCompartilhado(cu, linhas));
 
         return pontos;
     }
@@ -99,17 +106,6 @@ public class JavaParserAnaliseService implements AnaliseService {
             CompilationUnit cu, String classeOrigem, List<String> linhas) {
         List<FragilidadePoint> pontos = new ArrayList<>();
 
-        boolean classeTransacional = false;
-        for (TypeDeclaration<?> td : cu.findAll(TypeDeclaration.class)) {
-            for (AnnotationExpr ann : td.getAnnotations()) {
-                if (nomeAnotacaoEhTransactional(ann.getNameAsString())) {
-                    classeTransacional = true;
-                    break;
-                }
-            }
-            if (classeTransacional) break;
-        }
-
         for (MethodDeclaration method : cu.findAll(MethodDeclaration.class)) {
             boolean methodAnnotated = false;
             for (AnnotationExpr ann : method.getAnnotations()) {
@@ -119,8 +115,11 @@ public class JavaParserAnaliseService implements AnaliseService {
                 }
             }
 
+            TypeDeclaration<?> owner = method.findAncestor(TypeDeclaration.class).orElse(null);
+            boolean classTransactional = owner != null && owner.getAnnotations().stream()
+                .anyMatch(ann -> nomeAnotacaoEhTransactional(ann.getNameAsString()));
             boolean isTransactional = methodAnnotated
-                || (classeTransacional && method.isPublic());
+                || (classTransactional && method.isPublic());
 
             if (isTransactional) {
                 int linha = method.getBegin().map(r -> r.line).orElse(0);
@@ -133,7 +132,7 @@ public class JavaParserAnaliseService implements AnaliseService {
                       + "herda o comportamento transacional da classe.";
 
                 pontos.add(new FragilidadePoint(
-                    FragilidadeType.TRANSACAO, classeOrigem,
+                    FragilidadeType.TRANSACAO, owner == null ? classeOrigem : nomeTipo(cu, owner),
                     method.getNameAsString(), linha, snippet, descricao));
             }
         }
@@ -144,6 +143,11 @@ public class JavaParserAnaliseService implements AnaliseService {
     private boolean nomeAnotacaoEhTransactional(String nome) {
         return nome.equals("Transactional")
             || nome.equals("org.springframework.transaction.annotation.Transactional");
+    }
+
+    private String nomeTipo(CompilationUnit cu, TypeDeclaration<?> type) {
+        String prefix = cu.getPackageDeclaration().map(pd -> pd.getNameAsString() + ".").orElse("");
+        return type.getFullyQualifiedName().orElse(prefix + type.getNameAsString());
     }
 
     // ─── Chamadas externas ───────────────────────────────────────────────────
@@ -258,73 +262,58 @@ public class JavaParserAnaliseService implements AnaliseService {
     // ─── Estado compartilhado mutável ────────────────────────────────────────
 
     private List<FragilidadePoint> detectarEstadoCompartilhado(
-            CompilationUnit cu, String classeOrigem, List<String> linhas) {
+            CompilationUnit cu, List<String> linhas) {
         List<FragilidadePoint> pontos = new ArrayList<>();
-
-        Set<String> camposMutiveis = new HashSet<>();
-        Map<String, String> tipoPorCampo = new HashMap<>();
-
-        for (FieldDeclaration field : cu.findAll(FieldDeclaration.class)) {
-            if (field.isFinal()) continue;
-
-            String tipo = field.getCommonType().toString();
-            String tipoSimples = tipo.contains(".")
-                ? tipo.substring(tipo.lastIndexOf('.') + 1)
-                : tipo;
-
-            if (TIPOS_IMUTAVEIS.contains(tipoSimples)) continue;
-
-            for (VariableDeclarator var : field.getVariables()) {
-                camposMutiveis.add(var.getNameAsString());
-                tipoPorCampo.put(var.getNameAsString(), tipo);
-            }
-        }
-
-        if (camposMutiveis.isEmpty()) return pontos;
-
-        for (MethodDeclaration method : cu.findAll(MethodDeclaration.class)) {
-            if (!method.isPublic()) continue;
-
-            Set<String> modificados = new HashSet<>();
-
-            for (AssignExpr assign : method.findAll(AssignExpr.class)) {
-                String nome = extrairNomeAlvo(assign.getTarget());
-                if (nome != null && camposMutiveis.contains(nome)) {
-                    modificados.add(nome);
+        for (ClassOrInterfaceDeclaration owner : cu.findAll(ClassOrInterfaceDeclaration.class)) {
+            if (owner.isInterface()) continue;
+            Map<String, String> mutableFields = new HashMap<>();
+            for (FieldDeclaration field : owner.getFields()) {
+                if (field.isFinal()) continue;
+                String type = field.getCommonType().toString();
+                String simpleType = type.contains(".") ? type.substring(type.lastIndexOf('.') + 1) : type;
+                if (TIPOS_IMUTAVEIS.contains(simpleType)) continue;
+                for (VariableDeclarator variable : field.getVariables()) {
+                    mutableFields.put(variable.getNameAsString(), type);
                 }
             }
-
-            for (UnaryExpr unary : method.findAll(UnaryExpr.class)) {
-                String nome = extrairNomeAlvo(unary.getExpression());
-                if (nome != null && camposMutiveis.contains(nome)) {
-                    modificados.add(nome);
+            if (mutableFields.isEmpty()) continue;
+            for (MethodDeclaration method : owner.getMethods()) {
+                if (!method.isPublic()) continue;
+                Set<String> shadowed = new HashSet<>();
+                method.getParameters().forEach(parameter -> shadowed.add(parameter.getNameAsString()));
+                method.findAll(VariableDeclarator.class)
+                    .forEach(variable -> shadowed.add(variable.getNameAsString()));
+                Set<String> modified = new HashSet<>();
+                for (AssignExpr assign : method.findAll(AssignExpr.class)) {
+                    String name = fieldTarget(assign.getTarget(), shadowed);
+                    if (mutableFields.containsKey(name)) modified.add(name);
                 }
-            }
-
-            for (String nome : modificados) {
-                int linha = method.getBegin().map(r -> r.line).orElse(0);
-                String snippet = extrairSnippet(linhas, linha, 10);
-                String tipo = tipoPorCampo.getOrDefault(nome, "desconhecido");
-
-                pontos.add(new FragilidadePoint(
-                    FragilidadeType.ESTADO_COMPARTILHADO, classeOrigem,
-                    method.getNameAsString(), linha, snippet,
-                    String.format(
-                        "Campo não-final '%s' (%s) é modificado no método público '%s'. "
-                        + "Em cenário concorrente, múltiplas threads podem ler/escrever "
-                        + "simultaneamente sem sincronização.",
-                        nome, tipo, method.getNameAsString())));
+                for (UnaryExpr unary : method.findAll(UnaryExpr.class)) {
+                    String name = fieldTarget(unary.getExpression(), shadowed);
+                    if (mutableFields.containsKey(name)) modified.add(name);
+                }
+                for (String name : modified) {
+                    int line = method.getBegin().map(r -> r.line).orElse(0);
+                    pontos.add(new FragilidadePoint(
+                        FragilidadeType.ESTADO_COMPARTILHADO, nomeTipo(cu, owner),
+                        method.getNameAsString(), line, extrairSnippet(linhas, line, 10),
+                        String.format(
+                            "Campo não-final '%s' (%s) é modificado no método público '%s'. "
+                            + "Em cenário concorrente, múltiplas threads podem ler/escrever "
+                            + "simultaneamente sem sincronização.",
+                            name, mutableFields.get(name), method.getNameAsString())));
+                }
             }
         }
 
         return pontos;
     }
 
-    private String extrairNomeAlvo(Expression expr) {
+    private String fieldTarget(Expression expr, Set<String> shadowed) {
         if (expr instanceof NameExpr name) {
-            return name.getNameAsString();
+            return shadowed.contains(name.getNameAsString()) ? null : name.getNameAsString();
         }
-        if (expr instanceof FieldAccessExpr field) {
+        if (expr instanceof FieldAccessExpr field && field.getScope().isThisExpr()) {
             return field.getNameAsString();
         }
         return null;

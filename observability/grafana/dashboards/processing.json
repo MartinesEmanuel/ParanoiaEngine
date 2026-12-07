@@ -1,0 +1,39 @@
+{
+  "uid": "paranoia-processing",
+  "title": "Paranoia — Processing & Delivery",
+  "tags": ["paranoia", "distributed", "processing", "reliability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {"id": 1, "type": "stat", "title": "Jobs created / 5m", "gridPos": {"h": 5, "w": 6, "x": 0, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_jobs_created_total[5m])) or vector(0)", "legendFormat": "created"}]},
+    {"id": 2, "type": "stat", "title": "Jobs completed / 5m", "gridPos": {"h": 5, "w": 6, "x": 6, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_jobs_completed_total[5m])) or vector(0)", "legendFormat": "completed"}]},
+    {"id": 3, "type": "stat", "title": "Jobs failed / 5m", "gridPos": {"h": 5, "w": 6, "x": 12, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_jobs_failed_total[5m])) or vector(0)", "legendFormat": "failed"}]},
+    {"id": 4, "type": "stat", "title": "Jobs cancelled / 5m", "gridPos": {"h": 5, "w": 6, "x": 18, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_jobs_cancelled_total[5m])) or vector(0)", "legendFormat": "cancelled"}]},
+    {"id": 5, "type": "timeseries", "title": "Job outcomes / 5m", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "sum(increase(paranoia_jobs_created_total[5m])) or vector(0)", "legendFormat": "created"},
+      {"expr": "sum(increase(paranoia_jobs_completed_total[5m])) or vector(0)", "legendFormat": "completed"},
+      {"expr": "sum(increase(paranoia_jobs_failed_total[5m])) or vector(0)", "legendFormat": "failed"}
+    ]},
+    {"id": 6, "type": "timeseries", "title": "Queue wait P95 (created → claim)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(paranoia_jobs_queue_wait_seconds_bucket[5m])))", "legendFormat": "p95"}]},
+    {"id": 7, "type": "timeseries", "title": "Analysis duration P95 by cache mode", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "histogram_quantile(0.95, sum by (le, cache_mode) (rate(paranoia_analysis_duration_seconds_bucket[5m])))", "legendFormat": "{{cache_mode}}"}]},
+    {"id": 8, "type": "timeseries", "title": "Retries and recovered jobs / 5m", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "sum(increase(paranoia_jobs_retries_total[5m])) or vector(0)", "legendFormat": "retries"},
+      {"expr": "sum(increase(paranoia_jobs_recovered_total[5m])) or vector(0)", "legendFormat": "recovered"}
+    ]},
+    {"id": 9, "type": "timeseries", "title": "Redeliveries and duplicate claims / 5m (at-least-once visibility)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 21}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "sum(increase(paranoia_messages_redeliveries_total[5m])) or vector(0)", "legendFormat": "redeliveries"},
+      {"expr": "sum(increase(paranoia_messages_duplicate_claims_total[5m])) or vector(0)", "legendFormat": "duplicate claims"}
+    ]},
+    {"id": 10, "type": "timeseries", "title": "Outbox pending, published / 5m, publish failures / 5m", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 21}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "max(paranoia_outbox_pending)", "legendFormat": "pending"},
+      {"expr": "sum(increase(paranoia_outbox_published_total[5m])) or vector(0)", "legendFormat": "published/5m"},
+      {"expr": "sum(increase(paranoia_outbox_publish_failures_total[5m])) or vector(0)", "legendFormat": "failures/5m"}
+    ]},
+    {"id": 11, "type": "stat", "title": "Work queue depth", "gridPos": {"h": 5, "w": 8, "x": 0, "y": 29}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "max(paranoia_rabbitmq_queue_ready{queue=\"paranoia.analysis.v2.jobs\"})", "legendFormat": "ready"}]},
+    {"id": 12, "type": "stat", "title": "DLQ depth", "gridPos": {"h": 5, "w": 8, "x": 8, "y": 29}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "max(paranoia_rabbitmq_queue_ready{queue=\"paranoia.analysis.v2.dead\"})", "legendFormat": "dead"}]},
+    {"id": 13, "type": "stat", "title": "Metrics collector failures (total)", "gridPos": {"h": 5, "w": 8, "x": 16, "y": 29}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(paranoia_metrics_collector_failures_total) or vector(0)", "legendFormat": "collector failures"}]}
+  ]
+}

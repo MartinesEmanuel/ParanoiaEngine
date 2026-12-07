@@ -1,0 +1,27 @@
+{
+  "uid": "paranoia-cache",
+  "title": "Paranoia — Analysis Cache",
+  "tags": ["paranoia", "cache", "redis"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {"id": 1, "type": "stat", "title": "Cache hit ratio / 5m", "gridPos": {"h": 5, "w": 8, "x": 0, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "(sum(rate(paranoia_cache_hits_total[5m])) or vector(0)) / clamp_min((sum(rate(paranoia_cache_hits_total[5m])) or vector(0)) + (sum(rate(paranoia_cache_misses_total[5m])) or vector(0)), 1e-9)", "legendFormat": "hit ratio"}]},
+    {"id": 2, "type": "stat", "title": "Hits / 5m", "gridPos": {"h": 5, "w": 8, "x": 8, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_cache_hits_total[5m])) or vector(0)", "legendFormat": "hits"}]},
+    {"id": 3, "type": "stat", "title": "Misses / 5m", "gridPos": {"h": 5, "w": 8, "x": 16, "y": 0}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_cache_misses_total[5m])) or vector(0)", "legendFormat": "misses"}]},
+    {"id": 4, "type": "timeseries", "title": "Hit and miss rate", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "sum(rate(paranoia_cache_hits_total[5m])) or vector(0)", "legendFormat": "hits/s"},
+      {"expr": "sum(rate(paranoia_cache_misses_total[5m])) or vector(0)", "legendFormat": "misses/s"}
+    ]},
+    {"id": 5, "type": "timeseries", "title": "Hit ratio over time", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "(sum(rate(paranoia_cache_hits_total[5m])) or vector(0)) / clamp_min((sum(rate(paranoia_cache_hits_total[5m])) or vector(0)) + (sum(rate(paranoia_cache_misses_total[5m])) or vector(0)), 1e-9)", "legendFormat": "hit ratio"}]},
+    {"id": 6, "type": "timeseries", "title": "Cache failures / 5m (Redis errors, payload limit, breaker rejections)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum(increase(paranoia_cache_failures_total[5m])) or vector(0)", "legendFormat": "failures/5m"}]},
+    {"id": 7, "type": "timeseries", "title": "Stampede control / 5m", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [
+      {"expr": "sum(increase(paranoia_cache_coalesced_hits_total[5m])) or vector(0)", "legendFormat": "coalesced hits"},
+      {"expr": "sum(increase(paranoia_cache_singleflight_fallbacks_total[5m])) or vector(0)", "legendFormat": "singleflight fallbacks"}
+    ]},
+    {"id": 8, "type": "timeseries", "title": "Skipped cache writes by reason / 5m", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 21}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum by (reason) (increase(paranoia_cache_skipped_total[5m]))", "legendFormat": "{{reason}}"}]},
+    {"id": 9, "type": "timeseries", "title": "Analyses reaching the engine by cache mode / 5m", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 21}, "datasource": {"type": "prometheus", "uid": "paranoia-prometheus"}, "targets": [{"expr": "sum by (cache_mode) (increase(paranoia_analysis_duration_seconds_count[5m])) or vector(0)", "legendFormat": "{{cache_mode}}"}]}
+  ]
+}

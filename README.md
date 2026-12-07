@@ -1,66 +1,61 @@
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/paranoia-logo-white.png">
-    <img src="docs/assets/paranoia-logo.png" alt="Paranoia logo" width="196">
-  </picture>
-  <h1>ParanoiaEngine</h1>
-  <p><strong>Find reliability risks in Java code. Test what happens when a dependency fails.</strong></p>
-  <p>
-    <strong><a href="https://paranoia-launcher-engineering-case.vercel.app/">Explore the interactive case study</a></strong>
-    (<a href="https://paranoia-launcher-engineering-case.vercel.app/pt/">PT-BR</a>)
-    · <a href="#run-the-analyzer-tests">Quickstart</a>
-    · <a href="docs/README.md">Documentation</a>
-  </p>
-</div>
+# Paranoia Launcher 2.0
 
----
+A reliability engineering tool for Java applications. Its core parses Java source as data and reports potential transaction, external dependency, and shared mutable state concerns. Findings are hypotheses for human review, not proof of failure.
 
-A method annotated with `@Transactional` calls an external service. The service accepts the request, then the database rolls back. **Which effects survive?** ParanoiaEngine helps you find code worth asking that question about. Its JavaParser analyzer flags patterns for review, and its local lab lets you observe how a sample application behaves under controlled failures.
+## Current status
 
-| Stage | What you get | How to read it |
-| --- | --- | --- |
-| **Analyze** | Source locations and context for transactions, external calls, and shared mutable state | A finding is a lead for code review. |
-| **Propose** | Structured scenarios from Spring AI when a provider is configured | Review each proposed scenario before treating it as a test. |
-| **Experiment** | A runner for controlled failure scenarios | A separately configured lab target is required. |
+The offline CLI and two independently runnable Spring Boot API/worker processes share the JavaParser analyzer. The distributed path persists jobs and an outbox in PostgreSQL, publishes versioned tasks through RabbitMQ, and stores findings in PostgreSQL. Retry state/backoff is persisted, quorum redelivery is bounded, poison/exhausted tasks go to a DLQ, and workers are fenced by attempt and lease state. Optional Redis cache, a Resilience4j circuit breaker at the cache boundary, Prometheus metrics, and three provisioned Grafana dashboards are available locally. The original API also contains an AI scenario flow and Toxiproxy chaos executor inherited from the prototype; these are separate from the distributed workflow. OpenTelemetry, Kubernetes, and Jev integration are not implemented.
 
-> **What can I run?** This repository contains the Java 21 prototype: static analysis, scenario generation, and a local Spring Boot, PostgreSQL, and Toxiproxy lab. The case study also covers a [distributed design](docs/distributed-evolution/README.md) beyond this public checkout. Its interactive lab is a browser simulation; the [site source](https://github.com/MartinesEmanuel/paranoia-launcher-engineering-case-study) is published separately.
+## Quick start
 
-## How the prototype fits together
+Requires JDK 21 and Maven. From `paranoia-engine`:
+
+```bash
+mvn test
+mvn -q compile exec:java -Dexec.mainClass=com.paranoia.engine.cli.ParanoiaCli -Dexec.args="analyze src/test/resources/fixtures --format json"
+```
+
+Other commands: `rules list`, `version`, and `analyze <directory> --format text`. CLI exit codes: 0 success, 1 analysis failure, 2 invalid arguments. The analyzer does not execute analyzed code. It rejects files above 1 MB and inputs above 1,000 Java files.
+
+## API and architecture
+
+The inherited `POST /api/analise` endpoint accepts a **server-local** path and is unauthenticated; keep it on a trusted local machine. The distributed API is `POST /api/v1/analyses` with a path relative to `/workspace`, followed by `GET /api/v1/analyses/{id}` and `GET /api/v1/analyses/{id}/findings`. The supplied Compose file requires a Bearer token for `/api/**` and binds the API to host loopback. Set `PARANOIA_API_TOKEN` to replace its local development token. A standalone API with no token only starts on loopback. This is a single-operator boundary, not multi-user job isolation; Actuator metrics are available to the trusted local/Compose network. Do not expose this setup to the Internet. The distributed worker treats source as data, rejects path traversal and symlinks, and never executes source or build scripts.
 
 ```mermaid
 flowchart LR
-    A[Java source] --> B["ParanoiaEngine · JavaParser"]
-    B --> C[Findings for review]
-    C --> D["Spring AI · scenario proposals"]
-    D --> E[Experiment runner]
-    E -->|REST| F[Configured lab target]
-    F --> G[Toxiproxy]
-    G --> H[(Lab database)]
-    E --> I[Experiment report]
+  CLI --> Engine[JavaParser engine]
+  API[Distributed API] --> DB[(PostgreSQL + Flyway)]
+  API --> Outbox[Transactional outbox]
+  Outbox --> MQ[RabbitMQ]
+  MQ --> Worker[Analysis worker]
+  Worker --> Engine
+  Worker --> DB
+  API --> AI[Optional inherited Spring AI]
+  API --> Chaos[Experimental inherited Toxiproxy executor]
 ```
 
-The experiment runner requires a separately configured, authorized lab target.
+### Run the distributed path locally
 
-## Run the analyzer tests
-
-With **JDK 21 and Maven**, run the analyzer tests against the Java fixtures. This needs no Docker, database, or AI key.
+Requires Docker Compose and JDK 21/Maven to build the artifact first. From the repository root:
 
 ```bash
-git clone https://github.com/MartinesEmanuel/ParanoiaEngine.git
-cd ParanoiaEngine
-mvn -B -f paranoia-engine/pom.xml -Dtest=JavaParserAnaliseServiceTest test
+mvn --batch-mode verify
+docker compose -f compose.distributed.yml --profile distributed up -d --build
+curl -X POST http://127.0.0.1:8081/api/v1/analyses \
+  -H "Authorization: Bearer ${PARANOIA_API_TOKEN:-local-development-only}" \
+  -H 'Content-Type: application/json' -d '{"path":"fixtures"}'
 ```
 
-To start the API and get findings as JSON, follow the [local setup guide](docs/local-execution/README.md).
+`path` is relative to the read-only fixture mount `/workspace`. The API returns HTTP 202 and a job id. Poll `/api/v1/analyses/{id}` until `COMPLETED`, then retrieve findings at `/api/v1/analyses/{id}/findings`. `--profile minimal` starts API + infrastructure without consumers; `--profile distributed` starts API and worker. `--profile worker` remains an alias for the complete stack. Local development defaults for database and broker credentials are intentionally not production secrets.
 
-## Documentation
+## Analysis and limits
 
-| Guide | What it covers |
-| --- | --- |
-| [Static analysis](docs/static-analysis/README.md) | The three heuristics and how to interpret a finding |
-| [Local setup](docs/local-execution/README.md) | Start the engine and analyze fixtures |
-| [API reference](docs/api/README.md) | Request fields, endpoints, and how to track an analysis |
-| [Experiments and tests](docs/validation/README.md) | What the suites cover and what a lab run can establish |
-| [Distributed evolution](docs/distributed-evolution/README.md) | Outbox, redelivery, and what happens when a worker dies between commit and ACK |
+The three current heuristics detect `@Transactional` methods, selected HTTP/JPA use, and writes to non-final fields in public methods. They can report false positives and do not perform symbol resolution or prove race conditions. Output is sorted for repeatability. Input files are untrusted data; the CLI never runs builds or source code. Parsing may still consume substantial CPU for adversarial inputs.
 
-Created by **[Emanuel Martins](https://github.com/MartinesEmanuel)**. No project license is specified in this repository.
+## Tests, deployment, and status
+
+Run `mvn --batch-mode verify` from the repository root. The latest available test reports contain 45 tests with no failures, errors, or skips. A full Maven verify completed successfully with JDK 21. Docker image build: `docker build -f Dockerfile.distributed -t paranoia-distributed:local .`. CI builds and tests the Maven reactor and builds the distributed image; no remote CI run is claimed here.
+
+The local Compose flow was exercised with separate API and worker containers, PostgreSQL, and RabbitMQ. A broker outage/restart was exercised while an outbox event was pending; the job completed after broker recovery. This is a local smoke experiment, not a performance benchmark. Historical throughput figures were not remeasured.
+
+Redis cache is optional: `PARANOIA_CACHE_REDIS_ENABLED=true docker compose -f compose.distributed.yml --profile redis up -d --build`. The `observability` profile adds Prometheus and Grafana. A small warm/disabled cache comparison and raw observations are in [implementation status](docs/IMPLEMENTATION_STATUS.md); it does not establish a general performance gain. Toxiproxy tests cover Redis, RabbitMQ and PostgreSQL interruptions and broker latency. A separate-process worker test exercises abrupt termination and lease recovery. Broader cache benchmarks, OpenTelemetry, SARIF, Kubernetes, and Jev integration remain pending. See [distributed reliability design](docs/DISTRIBUTED_RELIABILITY.md), [Jev research](docs/AI_DECISION_MODEL_RESEARCH.md), and [engineering evidence](docs/ENGINEERING_EVIDENCE.md). No license file exists in this repository; licensing requires an owner decision before any public release.
