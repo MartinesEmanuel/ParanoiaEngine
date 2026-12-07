@@ -17,8 +17,7 @@ A **finding** identifies a source pattern worth inspecting. A **scenario** propo
 | Path | Responsibility |
 | --- | --- |
 | [`paranoia-engine/`](../paranoia-engine/) | Source analyzer, scenario generation, orchestration, experiment runner, and reporting |
-| [`finance-control/`](../finance-control/README.md) | Sample finance API used as the lab target |
-| [`docker-compose.yml`](../docker-compose.yml) | PostgreSQL instances, Toxiproxy, and proxy initialization |
+| [`docker-compose.yml`](../docker-compose.yml) | PostgreSQL, Toxiproxy, and proxy initialization |
 | [`paranoia-engine/src/test/`](../paranoia-engine/src/test/) | Tests for analysis, controllers, scenario generation, and execution |
 
 The runnable instructions cover the public prototype. The distributed guide explains the architecture presented in the case study and identifies which evidence readers can inspect.

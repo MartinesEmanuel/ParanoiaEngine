@@ -21,7 +21,7 @@ A method annotated with `@Transactional` calls an external service. The service 
 | --- | --- | --- |
 | **Analyze** | Source locations and context for transactions, external calls, and shared mutable state | A finding is a lead for code review. |
 | **Propose** | Structured scenarios from Spring AI when a provider is configured | Review each proposed scenario before treating it as a test. |
-| **Experiment** | Results from operations against the Finance Control demo application | Observations apply to the conditions of that run. |
+| **Experiment** | A runner for controlled failure scenarios | A separately configured lab target is required. |
 
 > **What can I run?** This repository contains the Java 21 prototype: static analysis, scenario generation, and a local Spring Boot, PostgreSQL, and Toxiproxy lab. The case study also covers a [distributed design](docs/distributed-evolution/README.md) beyond this public checkout. Its interactive lab is a browser simulation; the [site source](https://github.com/MartinesEmanuel/paranoia-launcher-engineering-case-study) is published separately.
 
@@ -33,13 +33,13 @@ flowchart LR
     B --> C[Findings for review]
     C --> D["Spring AI · scenario proposals"]
     D --> E[Experiment runner]
-    E -->|REST| F[Finance Control]
-    F -->|Database connection| G[Toxiproxy]
-    G --> H[(Finance Control database)]
+    E -->|REST| F[Configured lab target]
+    F --> G[Toxiproxy]
+    G --> H[(Lab database)]
     E --> I[Experiment report]
 ```
 
-See the [known proxy mismatch](docs/validation/README.md#what-the-prototype-exercises) before interpreting database fault experiments.
+The experiment runner requires a separately configured, authorized lab target.
 
 ## Run the analyzer tests
 
@@ -58,7 +58,7 @@ To start the API and get findings as JSON, follow the [local setup guide](docs/l
 | Guide | What it covers |
 | --- | --- |
 | [Static analysis](docs/static-analysis/README.md) | The three heuristics and how to interpret a finding |
-| [Local setup](docs/local-execution/README.md) | Start the engine, analyze fixtures, and configure Finance Control |
+| [Local setup](docs/local-execution/README.md) | Start the engine and analyze fixtures |
 | [API reference](docs/api/README.md) | Request fields, endpoints, and how to track an analysis |
 | [Experiments and tests](docs/validation/README.md) | What the suites cover and what a lab run can establish |
 | [Distributed evolution](docs/distributed-evolution/README.md) | Outbox, redelivery, and what happens when a worker dies between commit and ACK |

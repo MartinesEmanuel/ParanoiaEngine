@@ -29,18 +29,9 @@ curl --fail-with-body --silent --show-error \
 
 The response includes `id`, `status`, and `pontos`. Use the [static analysis guide](../static-analysis/README.md) to read the findings in `pontos`.
 
-## 3. Start the demo application
+## 3. Experiments
 
-Finance Control is only needed for experiments that call the demo REST API. [Compose](../../docker-compose.yml) starts the two databases and configures their proxies. Port `5435` forwards to the Finance Control database; port `5432` connects directly to the engine database.
-
-```bash
-docker compose up -d
-SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5435/finance_control \
-  SERVER_ADDRESS=127.0.0.1 \
-  mvn -f finance-control/pom.xml spring-boot:run
-```
-
-The demo API listens on port `9000`. Use disposable data. Its login configuration must match the engine's [`RestPipelineConfig`](../../paranoia-engine/src/main/java/com/paranoia/engine/config/RestPipelineConfig.java). Read the [prototype's experiment limitations](../validation/README.md#what-the-prototype-exercises) before interpreting an end-to-end result.
+The experiment runner requires a separately configured and authorized lab target. This repository does not provide a target application.
 
 ## Troubleshooting
 
@@ -48,7 +39,6 @@ The demo API listens on port `9000`. Use disposable data. Its login configuratio
 | --- | --- |
 | The engine fails to start | JDK version (`mvn -v`), PostgreSQL health, `OPENAI_API_KEY`, and port `8080` |
 | An analysis rejects the directory | The engine process can read the absolute path and see the Java files |
-| Finance Control cannot reach its database | The `finance_control` database, Toxiproxy initialization, and the JDBC URL through port `5435` |
 | Scenario generation fails | Provider settings, credentials, and model availability |
 
 When finished, stop the Maven processes and run `docker compose stop`.

@@ -14,9 +14,7 @@ Start with a property you can check: for example, if an operation fails, the bal
 
 During the experiment, check that the workload actually reaches the dependency being perturbed. Compare the observed behavior with the baseline and record which settings you used.
 
-> **Known proxy mismatch:** [`CenarioExecutor`](../../paranoia-engine/src/main/java/com/paranoia/engine/execution/CenarioExecutor.java) selects `postgres` in the fault path, while [Compose](../../docker-compose.yml) defines `finance-db` separately. When Finance Control connects through port `5435`, interrupting `postgres` does not interrupt the Finance Control connection. Interpret results accordingly.
-
-[`RestPipelineConfig`](../../paranoia-engine/src/main/java/com/paranoia/engine/config/RestPipelineConfig.java) also points its state check at `/api/actuator/health`, while Finance Control exposes `/actuator/health`. The public checkout can therefore fail at the initial health check, before running the workload. A health response alone would still not verify a balance invariant.
+The experiment runner requires a separately configured, authorized lab target. Verify its health endpoint and proxy wiring before interpreting results.
 
 ## Run the suites
 
