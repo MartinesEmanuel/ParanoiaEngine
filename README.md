@@ -6,6 +6,19 @@ A reliability engineering tool for Java applications. Its core parses Java sourc
 
 The offline CLI and two independently runnable Spring Boot API/worker processes share the JavaParser analyzer. The distributed path persists jobs and an outbox in PostgreSQL, publishes versioned tasks through RabbitMQ, and stores findings in PostgreSQL. Retry state/backoff is persisted, quorum redelivery is bounded, poison/exhausted tasks go to a DLQ, and workers are fenced by attempt and lease state. Optional Redis cache, a Resilience4j circuit breaker at the cache boundary, Prometheus metrics, and three provisioned Grafana dashboards are available locally. The original API also contains an AI scenario flow and Toxiproxy chaos executor inherited from the prototype; these are separate from the distributed workflow. OpenTelemetry, Kubernetes, and Jev integration are not implemented.
 
+## Public pilot
+
+A reliability engineering platform for Java applications, combining static analysis, distributed processing, fault tolerance, and observability.
+
+- Deterministic Java static analysis and an offline CLI.
+- Distributed API and worker with transactional outbox and idempotent message processing.
+- RabbitMQ, PostgreSQL, optional Redis, and a circuit breaker at the cache boundary.
+- Prometheus metrics and Grafana dashboards.
+
+The local validation covered 45 automated tests, four controlled network failure experiments, independent worker termination and lease recovery, and an end-to-end analysis. A GitHub Actions workflow is configured; a successful remote run has not been verified.
+
+The pilot supports local, single-operator execution in trusted environments. Public API deployment requires additional security controls, and multi-tenant isolation is not implemented.
+
 ## Quick start
 
 Requires JDK 21 and Maven. From `paranoia-engine`:
@@ -58,4 +71,4 @@ Run `mvn --batch-mode verify` from the repository root. The latest available tes
 
 The local Compose flow was exercised with separate API and worker containers, PostgreSQL, and RabbitMQ. A broker outage/restart was exercised while an outbox event was pending; the job completed after broker recovery. This is a local smoke experiment, not a performance benchmark. Historical throughput figures were not remeasured.
 
-Redis cache is optional: `PARANOIA_CACHE_REDIS_ENABLED=true docker compose -f compose.distributed.yml --profile redis up -d --build`. The `observability` profile adds Prometheus and Grafana. A small warm/disabled cache comparison and raw observations are in [implementation status](docs/IMPLEMENTATION_STATUS.md); it does not establish a general performance gain. Toxiproxy tests cover Redis, RabbitMQ and PostgreSQL interruptions and broker latency. A separate-process worker test exercises abrupt termination and lease recovery. Broader cache benchmarks, OpenTelemetry, SARIF, Kubernetes, and Jev integration remain pending. See [distributed reliability design](docs/DISTRIBUTED_RELIABILITY.md), [Jev research](docs/AI_DECISION_MODEL_RESEARCH.md), and [engineering evidence](docs/ENGINEERING_EVIDENCE.md). No license file exists in this repository; licensing requires an owner decision before any public release.
+Redis cache is optional: `PARANOIA_CACHE_REDIS_ENABLED=true docker compose -f compose.distributed.yml --profile redis up -d --build`. The `observability` profile adds Prometheus and Grafana. A small warm/disabled cache comparison and raw observations are in [implementation status](docs/IMPLEMENTATION_STATUS.md); it does not establish a general performance gain. Toxiproxy tests cover Redis, RabbitMQ and PostgreSQL interruptions and broker latency. A separate-process worker test exercises abrupt termination and lease recovery. Broader cache benchmarks, OpenTelemetry, SARIF, Kubernetes, and Jev integration remain pending. See [distributed reliability design](docs/DISTRIBUTED_RELIABILITY.md), [Jev research](docs/AI_DECISION_MODEL_RESEARCH.md), and [engineering evidence](docs/ENGINEERING_EVIDENCE.md). This project is licensed under the [Apache License 2.0](LICENSE).
